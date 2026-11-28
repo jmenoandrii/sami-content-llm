@@ -6,6 +6,7 @@ from ..schemas import ExtractedPage, Source
 from .fetch import ExtractionError, fetch_html, make_client
 from .generic import extract_generic
 from .registry import extract_page, register_scraper
+from . import adapters  # noqa: F401,E402  (реєструє адаптери постачальників)
 
 MIN_TEXT_CHARS = 200
 

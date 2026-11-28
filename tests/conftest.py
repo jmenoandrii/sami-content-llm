@@ -59,3 +59,11 @@ def valid_content():
         proposed_new_values=[],
         proposed_new_tags=[],
     )
+
+
+@pytest.fixture
+def fixture_html():
+    from pathlib import Path
+
+    base = Path(__file__).parent / "fixtures" / "html"
+    return lambda name: (base / name).read_text(encoding="utf-8")

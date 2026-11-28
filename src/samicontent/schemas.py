@@ -81,3 +81,12 @@ class Violation(BaseModel):
     field: str
     code: str
     detail: str
+
+
+class ExtractedPage(BaseModel):
+    """Те, що вдалося витягнути зі сторінки постачальника або вставленого тексту."""
+
+    url: str | None = None
+    title: str = ""
+    text: str
+    specs: dict[str, str] = Field(default_factory=dict)

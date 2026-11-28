@@ -35,7 +35,7 @@ async def test_retry_after_invalid_json_then_success(sample_request, valid_conte
 
 
 async def test_retry_message_lists_violations(sample_request, valid_content):
-    bad = valid_content.model_copy(update={"meta_title": "Д" * 61})
+    bad = valid_content.model_copy(update={"meta_title": "Д" * 50})
     backend = FakeBackend([bad.model_dump_json(), valid_content.model_dump_json()])
     result = await generate(sample_request, PAGE, backend, CFG, [])
     second_messages = backend.calls[1][0]
@@ -46,7 +46,7 @@ async def test_retry_message_lists_violations(sample_request, valid_content):
 
 
 async def test_violations_after_two_attempts_are_returned(sample_request, valid_content):
-    bad = valid_content.model_copy(update={"meta_title": "Д" * 61}).model_dump_json()
+    bad = valid_content.model_copy(update={"meta_title": "Д" * 50}).model_dump_json()
     result = await generate(sample_request, PAGE, FakeBackend([bad, bad]), CFG, [])
     assert result.content is not None and result.error is None
     assert [(v.field, v.code) for v in result.violations] == [("meta_title", "too_long")]
@@ -89,8 +89,8 @@ async def test_result_carries_source_warnings(sample_request, valid_content):
 
 
 async def test_parsed_attempt_kept_when_retry_is_invalid_json(sample_request, valid_content):
-    almost = valid_content.model_copy(update={"meta_title": "Д" * 61})
+    almost = valid_content.model_copy(update={"meta_title": "Д" * 50})
     result = await generate(sample_request, PAGE, FakeBackend([almost.model_dump_json(), "обірвано {"]), CFG, [])
     assert result.attempts == 2 and result.error is None
-    assert result.content is not None and result.content.meta_title == "Д" * 61
+    assert result.content is not None and result.content.meta_title == "Д" * 50
     assert [(v.field, v.code) for v in result.violations] == [("meta_title", "too_long")]

@@ -6,7 +6,8 @@ from .schemas import GeneratedContent, GenerateRequest, Violation
 
 SECTION_TITLES = ("Повний опис", "Комплектація та матеріали", "Розміри")
 ALLOWED_TAGS = {"p", "ul", "ol", "li", "strong", "em", "br"}
-LIMITS = {"meta_title": 60, "meta_description": 160, "description_short": 800}
+# meta_title: 49 + суфікс теми « - САМІСАМІ» (11) = 60 — межа обрізання заголовка в Google
+LIMITS = {"meta_title": 49, "meta_description": 160, "description_short": 800}
 
 _TEXT_FIELDS = ("description_short", "description", "meta_title", "meta_description")
 _HTML_FIELDS = ("description_short", "description")

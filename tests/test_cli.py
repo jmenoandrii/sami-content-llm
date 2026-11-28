@@ -60,7 +60,7 @@ def test_generate_from_text_file(fake_reply, valid_content, tmp_path):
 
 
 def test_generate_with_violations_exit_2(fake_reply, valid_content):
-    fake_reply(valid_for_example(valid_content).model_copy(update={"meta_title": "Д" * 61}).model_dump_json())
+    fake_reply(valid_for_example(valid_content).model_copy(update={"meta_title": "Д" * 50}).model_dump_json())
     result = run("--html-file", str(PAGE))
     assert result.exit_code == 2
     assert json.loads(result.stdout)["violations"][0]["code"] == "too_long"

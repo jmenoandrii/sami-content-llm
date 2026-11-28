@@ -15,13 +15,14 @@ def test_valid_content_has_no_violations(valid_content, sample_request):
 
 
 def test_constants_match_spec():
-    assert LIMITS == {"meta_title": 60, "meta_description": 160, "description_short": 800}
+    assert LIMITS == {"meta_title": 49, "meta_description": 160, "description_short": 800}
     assert SECTION_TITLES == ("Повний опис", "Комплектація та матеріали", "Розміри")
 
 
-def test_meta_title_60_cyrillic_ok_61_fails(valid_content, sample_request):
-    assert validate(with_(valid_content, meta_title="Д" * 60), sample_request) == []
-    v = validate(with_(valid_content, meta_title="Д" * 61), sample_request)
+def test_meta_title_49_cyrillic_ok_50_fails(valid_content, sample_request):
+    # 49 + суфікс теми « - САМІСАМІ» (11) = 60 — межа обрізання заголовка в Google
+    assert validate(with_(valid_content, meta_title="Д" * 49), sample_request) == []
+    v = validate(with_(valid_content, meta_title="Д" * 50), sample_request)
     assert codes(v) == [("meta_title", "too_long")]
 
 

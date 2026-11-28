@@ -64,7 +64,7 @@ def test_empty_allowed_features_says_none_allowed(sample_request):
 
 def test_system_prompt_states_limits_sections_and_fields(sample_request):
     system = build_messages(sample_request, PAGE, [])[0]["content"]
-    for expected in ("60", "160", "800", *SECTION_TITLES, "proposed_new_tags", "<h1><strong>"):
+    for expected in ("49", "160", "800", *SECTION_TITLES, "proposed_new_tags", "<h1><strong>", "Купити <тип> <МОДЕЛЬ>"):
         assert expected in system, expected
     assert "$" not in system  # усі підстановки шаблону виконані
 

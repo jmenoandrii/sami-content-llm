@@ -30,7 +30,7 @@ flowchart LR
 | 3 | `prompt` | `GenerateRequest` + `ExtractedPage` + зразки стилю | повідомлення chat (system / приклади / user) — однакові для всіх бекендів |
 | 4 | `backends` | повідомлення, JSON-схема (якщо бекенд підтримує) | сирий текст відповіді |
 | 5 | `generate` | сирий текст | `GeneratedContent` після `parse_json_reply` → `normalize`; при порушеннях — одна повторна спроба зі списком порушень |
-| 6 | `validate` | `GeneratedContent`, дозволені значення | список `Violation` (ліміти 60/160/800, секції, HTML, характеристики, теги) |
+| 6 | `validate` | `GeneratedContent`, дозволені значення | список `Violation` (ліміти 49/160/800, секції, HTML, характеристики, теги) |
 | 7 | `jobs` / CLI | `GenerationResult` (+ `source_warnings`) | задача `done` / `failed` з результатом і сирими відповідями |
 
 Нові значення характеристик і нові теги ніколи не записуються автоматично: вони повертаються в `proposed_new_values` / `proposed_new_tags` для підтвердження менеджером.

@@ -1,0 +1,16 @@
+# Скопіюйте у config/backends.yaml (він у .gitignore). Перший бекенд у списку — за замовчуванням.
+# Ключі API — лише через змінні оточення (api_key_env), не в цьому файлі.
+backends:
+  - name: ollama-base
+    base_url: http://localhost:11434/v1
+    model: qwen2.5:3b          # плейсхолдер; базову модель обираємо в Плані 2
+    json_schema: true          # Ollama підтримує response_format json_schema
+
+  - name: mlx-lora
+    base_url: http://localhost:8090/v1   # mlx_lm.server --port 8090 (8080 зайнятий магазином на dev)
+    model: models/lora-fused   # плейсхолдер; з'явиться в Плані 2
+
+  - name: api-reference
+    base_url: https://api.example.com/v1 # обирається в Плані 2
+    model: CHANGE-ME
+    api_key_env: SAMICONTENT_API_KEY

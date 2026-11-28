@@ -1,12 +1,84 @@
 # samicontent
 
-Сервіс генерації контенту товарів меблевого магазину: опис, короткий опис, SEO-поля, теги та характеристики. Моделі перемикаються: готові відкриті (Ollama), власна дотренована (MLX LoRA), комерційний API як еталон.
+Сервіс генерації контенту товарів меблевого магазину українською: повний і короткий опис, meta title, meta description, теги та характеристики. Характеристики й теги обираються лише з довідника магазину, нові значення лише пропонуються.
 
-> Заготовка. Інструкція запуску з'явиться разом із CLI.
+Моделі перемикаються конфігом і викликаються одним OpenAI-сумісним клієнтом:
 
-## Розробка
+| Бекенд | Що це |
+|---|---|
+| `ollama-base` | готова відкрита модель через [Ollama](https://ollama.com) |
+| `mlx-lora` | власна дотренована модель через `mlx_lm.server` (з'явиться в Плані 2) |
+| `api-reference` | комерційний API як еталон (обирається в Плані 2) |
+
+Архітектура та потік даних — [docs/architecture.md](docs/architecture.md).
+
+## Вимоги
+
+- Python 3.12 і [uv](https://docs.astral.sh/uv/)
+- Ollama з моделлю за замовчуванням: `ollama pull qwen2.5:3b`
+
+## Запуск
 
 ```bash
 uv sync
+cp config/backends.example.yaml config/backends.yaml   # за потреби відредагуйте; файл у .gitignore
 make test
+make demo     # одна генерація: examples/request_sofa.json + examples/supplier_page_sofa.html
+make serve    # HTTP API на http://127.0.0.1:8765
 ```
+
+Ключі API — лише змінними оточення (наприклад `SAMICONTENT_API_KEY`, ім'я задається `api_key_env` у конфігу) або у файлі `.env`.
+
+### CLI
+
+```bash
+uv run samicontent generate --request examples/request_sofa.json \
+    (--html-file PAGE.html | --url https://… | --text-file TEXT.txt) \
+    [--backend ollama-base] [--examples style.jsonl] [--out result.json]
+```
+
+Код виходу: `0` — без порушень, `2` — є порушення (результат усе одно надруковано), `1` — помилка.
+
+### HTTP API
+
+| Метод | Шлях | Опис |
+|---|---|---|
+| `POST` | `/jobs` | поставити задачу (`GenerateRequest`) → `202 {"id"}` |
+| `GET` | `/jobs/{id}` | статус `queued` / `running` / `done` / `failed`, результат |
+| `POST` | `/extract` | `{"url"}` → витягнутий текст і характеристики |
+| `GET` | `/models` | доступні бекенди |
+| `GET` | `/health` | перевірка |
+
+```bash
+curl -s -X POST localhost:8765/jobs -H 'content-type: application/json' -d @examples/request_sofa.json
+curl -s localhost:8765/jobs/<id>
+```
+
+Налаштування (`SAMICONTENT_*`): `DB_PATH` (`var/jobs.sqlite`), `BACKENDS_PATH` (`config/backends.yaml`), `STYLE_EXAMPLES_PATH`, `API_TOKEN` (якщо задано — потрібен `Authorization: Bearer …`).
+
+## Контрольний приклад
+
+Вхід — [examples/request_sofa.json](examples/request_sofa.json) і синтетична сторінка [examples/supplier_page_sofa.html](examples/supplier_page_sofa.html). Приклад успішного запуску `make demo` на `qwen2.5:3b` (скорочено). Відповідь малої моделі недетермінована: інший запуск може повернути порушення (код виходу `2`), і це очікувана поведінка — валідатор показує, що саме не так.
+
+```json
+{
+  "content": {
+    "description_short": "<p>Компактний диван Оксфорд з механізмом «єврокнижка» і нішею для білизни.</p>",
+    "description": "<h1><strong>Повний опис</strong></h1><p>…</p><h1><strong>Комплектація та матеріали</strong></h1><ul>…</ul><h1><strong>Розміри</strong></h1><p>…</p>",
+    "meta_title": "Диван Оксфорд з механізмом «єврокнижка»",
+    "meta_description": "Диван Оксфорд: компактна модель з механізмом «єврокнижка» і нішею для білизни. Каркас масив бука, 210×95 см.",
+    "tags": ["диван", "розкладний диван", "диван з нішею"],
+    "features": [{"id_feature": 7, "id_feature_value": 412}, {"id_feature": 9, "id_feature_value": 501}],
+    "proposed_new_values": [],
+    "proposed_new_tags": []
+  },
+  "violations": [],
+  "attempts": 1,
+  "backend": "ollama-base",
+  "model": "qwen2.5:3b"
+}
+```
+
+## Дані та ваги
+
+Демо-набір і LoRA-адаптер з'являться в Плані 2. Повний датасет, експорти каталогу й тексти постачальників у репозиторій не потрапляють (`data/`, `models/` у `.gitignore`).

@@ -1,0 +1,10 @@
+{
+  "product": {"id_product": null, "name": "Диван Оксфорд", "brand": "Приклад", "category": "Дивани", "current": {}},
+  "source": {"text": "див. --html-file / --url / --text-file"},
+  "allowed_features": [
+    {"id_feature": 7, "name": "Матеріал каркаса", "values": [{"id_feature_value": 412, "value": "Бук"}, {"id_feature_value": 413, "value": "ДСП"}]},
+    {"id_feature": 9, "name": "Механізм трансформації", "values": [{"id_feature_value": 501, "value": "Єврокнижка"}, {"id_feature_value": 502, "value": "Акордеон"}]}
+  ],
+  "allowed_tags": ["диван", "розкладний диван", "диван з нішею"],
+  "mode": "new"
+}

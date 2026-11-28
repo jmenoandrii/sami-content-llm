@@ -1,9 +1,13 @@
 """Загальне витягування тексту й пар «ключ: значення» з будь-якої сторінки товару."""
 
-import trafilatura
-from selectolax.lexbor import LexborHTMLParser
+import warnings
 
-from ..schemas import ExtractedPage
+warnings.filterwarnings("ignore", message="SOCKS support in urllib3")  # шум від залежності trafilatura
+
+import trafilatura  # noqa: E402
+from selectolax.lexbor import LexborHTMLParser  # noqa: E402
+
+from ..schemas import ExtractedPage  # noqa: E402
 
 _MAX_KEY_CHARS = 40
 

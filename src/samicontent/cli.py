@@ -234,6 +234,41 @@ def dataset_split_cmd(
     typer.echo(f"пар eval↔train зі збігом 8-грамів ≥50 %: {len(report.ngram_pairs)} → {out}")
 
 
+@dataset_app.command("smoke")
+def dataset_smoke_cmd(
+    candidates: Annotated[Path, typer.Option(help="YAML кандидатів у форматі backends")] = Path("config/candidates.yaml"),
+    data_dir: Annotated[Path, typer.Option(help="Тека з catalog.jsonl, splits.json, allowed.json")] = Path("data"),
+    limit: Annotated[int | None, typer.Option(help="Скільки val-еталонів брати")] = None,
+    only: Annotated[list[str] | None, typer.Option(help="Лише ці кандидати (можна кілька)")] = None,
+    out: Annotated[Path, typer.Option(help="JSONL з відповідями")] = Path("data/smoke/smoke.jsonl"),
+) -> None:
+    """Порівняти базові моделі на val-еталонних товарах (test не використовується)."""
+    import json
+
+    from .dataset.catalog import CatalogProduct
+    from .dataset.smoke import build_case, smoke_eval, summarize
+
+    splits = json.loads((data_dir / "splits.json").read_text(encoding="utf-8"))
+    allowed = json.loads((data_dir / "allowed.json").read_text(encoding="utf-8"))
+    val_refs = set(splits["ref_val"])
+    products = [CatalogProduct.model_validate_json(line)
+                for line in (data_dir / "catalog.jsonl").read_text(encoding="utf-8").splitlines() if line]
+    cases = [build_case(p, allowed) for p in products if p.id_product in val_refs]
+    cfgs = load_backends(candidates)
+    if only:
+        cfgs = {k: v for k, v in cfgs.items() if k in only}
+    backends = {name: (cfg, backend_factory(cfg)) for name, cfg in cfgs.items()}
+    rows = asyncio.run(smoke_eval(cases, backends, limit))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with out.open("a" if only else "w", encoding="utf-8") as f:
+        for r in rows:
+            f.write(r.model_dump_json() + "\n")
+    typer.echo("кандидат | модель | n | валідних | порушень (сер.) | латентність, мед. мс | символів опису, мед.")
+    for s in summarize(rows):
+        typer.echo(f"{s.backend} | {s.model} | {s.n} | {s.valid_share:.0%} | {s.violations_mean:.1f} | "
+                   f"{s.latency_median_ms:.0f} | {s.chars_median:.0f}".replace("%", " %"))
+
+
 @app.command("serve")
 def serve_cmd(
     host: Annotated[str, typer.Option()] = "127.0.0.1",

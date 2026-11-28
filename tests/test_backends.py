@@ -64,3 +64,10 @@ async def test_openai_compat_sends_response_format_only_when_enabled():
     assert body["response_format"]["type"] == "json_schema"
     assert body["response_format"]["json_schema"]["schema"] == schema
     assert body["model"] == "m" and body["temperature"] == 0.3 and body["max_tokens"] == 2048
+
+
+async def test_reasoning_effort_sent_only_when_configured():
+    base = BackendConfig(name="b", base_url="http://localhost:11434/v1", model="m")
+    assert "reasoning_effort" not in await _sent_body(base, None)
+    body = await _sent_body(base.model_copy(update={"reasoning_effort": "none"}), None)
+    assert body["reasoning_effort"] == "none"

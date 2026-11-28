@@ -20,6 +20,8 @@ class BackendConfig(BaseModel):
     temperature: float = 0.3
     max_tokens: int = 2048
     timeout_s: float = 300
+    # "none" вимикає «думання» в моделях, що міркують за замовчуванням (Qwen3.5 в Ollama)
+    reasoning_effort: str | None = None
 
 
 class ChatBackend(Protocol):
@@ -56,6 +58,8 @@ class OpenAICompatBackend:
                 "type": "json_schema",
                 "json_schema": {"name": "product_content", "schema": schema},
             }
+        if self.cfg.reasoning_effort is not None:
+            kwargs["reasoning_effort"] = self.cfg.reasoning_effort
         response = await self.client.chat.completions.create(
             model=self.cfg.model,
             messages=messages,

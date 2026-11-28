@@ -1,0 +1,31 @@
+# Кандидати в базову модель для LoRA (Plan 2, задача 5): ліцензія Apache-2.0 / MIT, ≤ ~4B, є MLX-підтримка.
+# Ліцензії перевірено на картках Hugging Face 2026-11-28. Похідні моделі з num_ctx 16384:
+#   examples/ollama/make-16k.sh qwen3:4b-instruct-2507-q4_K_M qwen3.5:4b phi4-mini:3.8b ministral-3:3b gemma4:e4b
+# Скопіюйте в config/candidates.yaml і запустіть: uv run samicontent dataset smoke
+backends:
+  - name: qwen3-4b-2507          # Qwen/Qwen3-4B-Instruct-2507, Apache-2.0, 4.0B, лише текст, без «думання»
+    base_url: http://localhost:11434/v1
+    model: samicontent-qwen3-4b-instruct-2507
+    json_schema: true
+  - name: qwen3.5-4b             # Qwen/Qwen3.5-4B, Apache-2.0, 4.7B з візуальним енкодером
+    base_url: http://localhost:11434/v1
+    model: samicontent-qwen3.5-4b
+    json_schema: true
+    reasoning_effort: none       # інакше весь max_tokens іде на міркування
+  - name: phi4-mini              # microsoft/Phi-4-mini-instruct, MIT, 3.8B
+    base_url: http://localhost:11434/v1
+    model: samicontent-phi4-mini-3.8b
+    json_schema: true
+  - name: ministral3-3b          # mistralai/Ministral-3-3B-Instruct-2512, Apache-2.0, 3.8B з візуальним енкодером
+    base_url: http://localhost:11434/v1
+    model: samicontent-ministral-3-3b
+    json_schema: true
+  - name: gemma4-e4b             # google/gemma-4-E4B-it, Apache-2.0, ~4B ефективних (8B з вбудовуваннями)
+    base_url: http://localhost:11434/v1
+    model: samicontent-gemma4-e4b
+    json_schema: true
+    reasoning_effort: none
+  - name: qwen2.5-3b-research    # довідково: поточна модель Плану 1, ліцензія Qwen RESEARCH (некомерційна)
+    base_url: http://localhost:11434/v1
+    model: samicontent-qwen2.5-3b
+    json_schema: true

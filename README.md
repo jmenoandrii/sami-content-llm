@@ -67,6 +67,60 @@ curl -s localhost:8765/jobs/<id>
 
 Налаштування (`SAMICONTENT_*`): `DB_PATH` (`var/jobs.sqlite`), `BACKENDS_PATH` (`config/backends.yaml`), `STYLE_EXAMPLES_PATH`, `API_TOKEN` (якщо задано — потрібен `Authorization: Bearer …`).
 
+## Запуск на іншому комп'ютері
+
+Код береться з git, приватні дані переносяться окремо. Для порівняння моделей і генерації вчителем база магазину не потрібна: усе потрібне вже лежить у `data/`.
+
+### 1. Код і залежності
+
+```bash
+git clone https://github.com/jmenoandrii/sami-content-llm.git
+cd sami-content-llm
+git checkout feature/dataset-training
+uv sync                # Python 3.12 підтягне сам uv (.python-version)
+make test              # тести на приватних сторінках пропускаються, якщо їх немає
+```
+
+Порівняння моделей (`dataset smoke`) працює на будь-якій ОС з Ollama. Для навчання LoRA (MLX) потрібен Mac на Apple Silicon.
+
+### 2. Приватні дані
+
+Теку `data/` перенесіть з робочого комп'ютера вручну (флешка, зашифрований архів). У git її немає, і викладати її не можна:
+
+| Файл | Звідки | Для чого |
+|---|---|---|
+| `data/catalog.jsonl` | `dataset export` | товари каталогу |
+| `data/allowed.json` | `dataset export` | довідники характеристик і тегів |
+| `data/splits.json` | `dataset split` | розбиття train / val / test |
+| `data/reference/` | еталонні тексти + `dataset reference` | еталон і зразки стилю |
+
+За потреби перенесіть також `tests/fixtures/html/private/` (реальні сторінки постачальників для тестів) і `.env` (лише якщо на тому комп'ютері буде доступ до копії БД магазину).
+
+### 3. Моделі в Ollama
+
+```bash
+ollama pull qwen3:4b-instruct-2507-q4_K_M
+ollama pull qwen3.5:4b
+ollama pull phi4-mini:3.8b
+ollama pull ministral-3:3b
+ollama pull gemma4:e4b
+examples/ollama/make-16k.sh qwen3:4b-instruct-2507-q4_K_M qwen3.5:4b phi4-mini:3.8b ministral-3:3b gemma4:e4b
+cp config/candidates.example.yaml config/candidates.yaml
+```
+
+`make-16k.sh` створює похідні моделі `samicontent-*` з вікном 16 384 токени. Перевірити: колонка `CONTEXT` в `ollama ps` під час запуску. Довідкова `samicontent-qwen2.5-3b` створюється так, як описано в розділі «Вимоги».
+
+### 4. Порівняння базових моделей
+
+```bash
+uv run samicontent dataset smoke                         # усі кандидати з config/candidates.yaml
+uv run samicontent dataset smoke --only gemma4-e4b       # окремо; результат дописується в той самий файл
+```
+
+Береться лише val-еталон, test не використовується. У термінал виводиться таблиця: частка валідних відповідей, середня кількість порушень, медіанна латентність і довжина опису. Відповіді моделей зберігаються в `data/smoke/smoke.jsonl`: цей файл переносять назад для сліпого перегляду текстів. Запуск без `--only` перезаписує файл.
+
+Qwen3.5 і Gemma 4 за замовчуванням «думають» перед відповіддю. У конфігу для них стоїть `reasoning_effort: none`, без нього весь `max_tokens` іде на міркування і відповідь порожня.
+
 ## Джерела даних
 
 `--url` / `source.url` проходить через реєстр адаптерів (`src/samicontent/extract/adapters/`):

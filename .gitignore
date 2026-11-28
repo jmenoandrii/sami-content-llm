@@ -11,3 +11,4 @@ var/
 config/backends.yaml
 tests/fixtures/html/private/
 .superpowers/
+config/candidates.yaml

@@ -1,0 +1,34 @@
+[project]
+name = "samicontent"
+version = "0.1.0"
+description = "Product content generation service (descriptions, SEO fields, tags, features) with swappable LLM backends"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.165.0",
+    "httpx>=0.29.0",
+    "openai>=3.60.0",
+    "pydantic>=2",
+    "pydantic-settings>=2.16.3",
+    "pyyaml>=6.0.4",
+    "selectolax>=1.0.2",
+    "trafilatura>=2.4.0",
+    "typer>=0.29.3",
+    "uvicorn[standard]>=0.54.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "respx>=0.23.1",
+]

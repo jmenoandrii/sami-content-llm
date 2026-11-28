@@ -1,0 +1,13 @@
+data/
+models/
+.env
+*.sqlite
+*.sqlite-*
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+var/
+config/backends.yaml
+tests/fixtures/html/private/
+.superpowers/

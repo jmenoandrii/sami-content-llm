@@ -139,3 +139,36 @@ def test_normalize_dedupes_features_and_tags(valid_content, sample_request):
 def test_normalize_trims_plain_fields(valid_content, sample_request):
     n = normalize(with_(valid_content, meta_title="  Диван Оксфорд  "), sample_request)
     assert n.meta_title == "Диван Оксфорд"
+
+
+def _req_with_open(sample_request):
+    from samicontent.schemas import FeatureOption, FeatureValueOption
+
+    opened = FeatureOption(id_feature=9, name="Висота, см", kind="open",
+                           values=[FeatureValueOption(id_feature_value=901, value="76"),
+                                   FeatureValueOption(id_feature_value=902, value="47,5")])
+    return sample_request.model_copy(update={"allowed_features": [*sample_request.allowed_features, opened]})
+
+
+def test_normalize_maps_proposed_value_of_open_feature_to_existing_id(valid_content, sample_request):
+    from samicontent.schemas import ProposedValue
+
+    req = _req_with_open(sample_request)
+    c = with_(valid_content, proposed_new_values=[
+        ProposedValue(id_feature=9, value="76 см", evidence="висота 76 см"),
+        ProposedValue(id_feature=9, value="47.5", evidence="47,5"),
+        ProposedValue(id_feature=9, value="80", evidence="80 см"),
+    ])
+    out = normalize(c, req)
+    assert FeatureAssignment(id_feature=9, id_feature_value=901) in out.features
+    assert FeatureAssignment(id_feature=9, id_feature_value=902) in out.features
+    assert [p.value for p in out.proposed_new_values] == ["80"]
+    assert validate(out, req) == []
+
+
+def test_normalize_does_not_map_values_of_closed_feature(valid_content, sample_request):
+    from samicontent.schemas import ProposedValue
+
+    c = with_(valid_content, proposed_new_values=[ProposedValue(id_feature=7, value="бук", evidence="бук")])
+    out = normalize(c, sample_request)
+    assert [p.value for p in out.proposed_new_values] == ["бук"]

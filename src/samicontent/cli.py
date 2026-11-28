@@ -131,6 +131,52 @@ def dataset_reference_cmd(
             typer.echo(f"  ? {m.ref.group}: {m.ref.name} — кандидати {m.candidates or 'немає'}")
 
 
+def load_catalog(dsn: str):
+    from .dataset.catalog import export_catalog
+    from .dataset.db import connect
+
+    with connect(dsn) as conn:
+        return export_catalog(conn)
+
+
+@dataset_app.command("export")
+def dataset_export_cmd(
+    out_dir: Annotated[Path, typer.Option(help="Куди писати catalog.jsonl і allowed.json")] = Path("data"),
+    dsn: Annotated[str | None, typer.Option(help="mysql://… (типово SAMICONTENT_CATALOG_DSN)")] = None,
+) -> None:
+    """Експортувати каталог і довідники дозволених характеристик/тегів за категоріями."""
+    import json
+    from collections import Counter
+
+    from .dataset.catalog import allowed_features_by_category, allowed_tags_by_category, prompt_features_by_category
+
+    dsn = dsn or Settings().catalog_dsn
+    if not dsn:
+        _fail("не задано DSN: --dsn або SAMICONTENT_CATALOG_DSN")
+    products = load_catalog(dsn)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    with (out_dir / "catalog.jsonl").open("w", encoding="utf-8") as f:
+        for p in products:
+            f.write(p.model_dump_json() + "\n")
+    full = allowed_features_by_category(products)
+    features = prompt_features_by_category(products)
+    allowed = {
+        # для запиту моделі: відібрані, з поділом closed/open
+        "features": {cat: [o.model_dump() for o in opts] for cat, opts in features.items()},
+        # повний довідник — для аналізу й еталонних характеристик
+        "features_all": {cat: [o.model_dump() for o in opts] for cat, opts in full.items()},
+        "tags": allowed_tags_by_category(products),
+    }
+    (out_dir / "allowed.json").write_text(json.dumps(allowed, ensure_ascii=False, indent=1), encoding="utf-8")
+    with_features = sum(1 for p in products if p.features)
+    typer.echo(f"товарів {len(products)}, з характеристиками {with_features}, активних {sum(p.active for p in products)}")
+    for cat, n in Counter(p.category or "—" for p in products).most_common():
+        key = cat if cat != "—" else ""
+        opts = features.get(key, [])
+        closed = sum(1 for o in opts if o.kind == "closed")
+        typer.echo(f"  {cat}: {n} товарів, характеристик {len(opts)} з {len(full.get(key, []))} (закритих {closed})")
+
+
 @app.command("serve")
 def serve_cmd(
     host: Annotated[str, typer.Option()] = "127.0.0.1",

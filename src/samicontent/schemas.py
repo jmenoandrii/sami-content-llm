@@ -14,6 +14,9 @@ class FeatureOption(BaseModel):
     id_feature: int
     name: str
     values: list[FeatureValueOption]
+    # closed — модель обирає id зі списку; open (числа, склад-речення) — пише значення,
+    # сервіс зіставляє його з наявним, інакше воно йде на підтвердження менеджеру
+    kind: Literal["closed", "open"] = "closed"
 
 
 class FeatureAssignment(BaseModel):

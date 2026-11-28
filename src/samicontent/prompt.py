@@ -62,8 +62,14 @@ def user_prompt(req: GenerateRequest, page: ExtractedPage) -> str:
 
     lines.append("")
     if req.allowed_features:
-        lines.append("Дозволені характеристики (у features — лише id звідси):")
+        lines.append(
+            "Дозволені характеристики (у features — лише id звідси; "
+            "для «вільне значення» пиши значення з джерела в proposed_new_values):"
+        )
         for f in req.allowed_features:
+            if f.kind == "open":
+                lines.append(f"[{f.id_feature}] {f.name}: вільне значення")
+                continue
             values = "; ".join(f"[{v.id_feature_value}] {v.value}" for v in f.values)
             lines.append(f"[{f.id_feature}] {f.name}: {values}")
     else:

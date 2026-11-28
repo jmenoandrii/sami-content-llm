@@ -1,8 +1,10 @@
 """Нормалізація та перевірка результату моделі за правилами магазину."""
 
+import re
+
 from selectolax.lexbor import LexborHTMLParser, LexborNode
 
-from .schemas import GeneratedContent, GenerateRequest, Violation
+from .schemas import FeatureAssignment, GeneratedContent, GenerateRequest, Violation
 
 SECTION_TITLES = ("Повний опис", "Комплектація та матеріали", "Розміри")
 ALLOWED_TAGS = {"p", "ul", "ol", "li", "strong", "em", "br"}
@@ -41,6 +43,30 @@ def _dedupe(items: list) -> list:
     return out
 
 
+_UNIT = re.compile(r"\s*(см|мм|кг|м)\.?$")
+
+
+def _value_key(value: str) -> str:
+    key = " ".join(value.casefold().split()).replace(",", ".")
+    return _UNIT.sub("", key)
+
+
+def _map_open_values(content: GeneratedContent, req: GenerateRequest) -> tuple[list, list]:
+    """Значення відкритих характеристик, що збігаються з наявними, стають звичайними призначеннями."""
+    known = {
+        (f.id_feature, _value_key(v.value)): v.id_feature_value
+        for f in req.allowed_features if f.kind == "open" for v in f.values
+    }
+    features, proposed = list(content.features), []
+    for p in content.proposed_new_values:
+        vid = known.get((p.id_feature, _value_key(p.value)))
+        if vid is None:
+            proposed.append(p)
+        else:
+            features.append(FeatureAssignment(id_feature=p.id_feature, id_feature_value=vid))
+    return features, proposed
+
+
 def normalize(content: GeneratedContent, req: GenerateRequest) -> GeneratedContent:
     data = content.model_dump()
     for field in _TEXT_FIELDS:
@@ -55,8 +81,9 @@ def normalize(content: GeneratedContent, req: GenerateRequest) -> GeneratedConte
     data["proposed_new_tags"] = _dedupe(
         [t.strip() for t in content.proposed_new_tags if t.strip()] + [t for t in tags if t not in allowed]
     )
-    data["features"] = [f.model_dump() for f in _dedupe(content.features)]
-    data["proposed_new_values"] = [p.model_dump() for p in _dedupe(content.proposed_new_values)]
+    features, proposed = _map_open_values(content, req)
+    data["features"] = [f.model_dump() for f in _dedupe(features)]
+    data["proposed_new_values"] = [p.model_dump() for p in _dedupe(proposed)]
     return GeneratedContent.model_validate(data)
 
 

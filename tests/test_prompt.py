@@ -96,3 +96,18 @@ def test_multi_page_source_lists_all_urls(sample_request):
 
 def test_single_page_source_has_no_variants_note(sample_request):
     assert "варіанти одного товару" not in user_text(build_messages(sample_request, PAGE, []))
+
+
+def _with_open_feature(sample_request):
+    from samicontent.schemas import FeatureOption, FeatureValueOption
+
+    opened = FeatureOption(id_feature=9, name="Висота, см", kind="open",
+                           values=[FeatureValueOption(id_feature_value=901, value="76")])
+    return sample_request.model_copy(update={"allowed_features": [*sample_request.allowed_features, opened]})
+
+
+def test_open_feature_listed_by_name_without_values(sample_request):
+    text = user_text(build_messages(_with_open_feature(sample_request), PAGE, []))
+    assert "[9] Висота, см: вільне значення" in text
+    assert "[901]" not in text
+    assert "[412] Бук" in text  # закриті — як і раніше зі списком

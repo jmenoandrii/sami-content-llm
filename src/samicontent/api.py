@@ -51,7 +51,11 @@ def create_app(settings: Settings, backend_factory: BackendFactory | None = None
         return instances[name]
 
     async def process(job_id: str, req: GenerateRequest, http) -> None:
-        cfg = backends[req.backend or default_name]
+        name = req.backend or default_name
+        if name not in backends:  # бекенд прибрали з конфігу, поки задача чекала в черзі
+            await asyncio.to_thread(store.fail, job_id, f"unknown_backend: {name}")
+            return
+        cfg = backends[name]
         try:
             page = await extract_source(req.source, http)
             result = await generate(req, page, backend_for(cfg.name), cfg, examples)
@@ -67,17 +71,26 @@ def create_app(settings: Settings, backend_factory: BackendFactory | None = None
         else:
             await asyncio.to_thread(store.finish, job_id, result)
 
+    async def idle() -> None:
+        wake.clear()
+        try:
+            await asyncio.wait_for(wake.wait(), timeout=_IDLE_POLL_S)
+        except TimeoutError:
+            pass
+
     async def worker(http) -> None:
         while True:
-            claimed = await asyncio.to_thread(store.claim_next)
-            if claimed is None:
-                wake.clear()
-                try:
-                    await asyncio.wait_for(wake.wait(), timeout=_IDLE_POLL_S)
-                except TimeoutError:
-                    pass
-                continue
-            await process(*claimed, http)
+            try:
+                claimed = await asyncio.to_thread(store.claim_next)
+                if claimed is None:
+                    await idle()
+                    continue
+                await process(*claimed, http)
+            except asyncio.CancelledError:
+                raise
+            except Exception:  # напр. БД заблокована: воркер не має зупинятися назавжди
+                log.exception("worker iteration failed")
+                await idle()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):

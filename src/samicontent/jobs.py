@@ -63,20 +63,32 @@ class JobStore:
         return job_id
 
     def claim_next(self) -> tuple[str, GenerateRequest] | None:
+        """Атомарно взяти найстарішу задачу. Рядок, що не розбирається як запит, позначається failed і пропускається."""
         db = self._connect()
         try:
-            db.execute("BEGIN IMMEDIATE")
-            row = db.execute(
-                "SELECT id, request FROM jobs WHERE status = 'queued' ORDER BY created_at, rowid LIMIT 1"
-            ).fetchone()
-            if row is None:
+            while True:
+                db.execute("BEGIN IMMEDIATE")
+                row = db.execute(
+                    "SELECT id, request FROM jobs WHERE status = 'queued' ORDER BY created_at, rowid LIMIT 1"
+                ).fetchone()
+                if row is None:
+                    db.execute("COMMIT")
+                    return None
+                try:
+                    req = GenerateRequest.model_validate_json(row["request"])
+                except ValueError as e:
+                    db.execute(
+                        "UPDATE jobs SET status = 'failed', error = ?, updated_at = ? WHERE id = ?",
+                        (f"invalid_request: {e}"[:500], _now(), row["id"]),
+                    )
+                    db.execute("COMMIT")
+                    continue
+                db.execute("UPDATE jobs SET status = 'running', updated_at = ? WHERE id = ?", (_now(), row["id"]))
                 db.execute("COMMIT")
-                return None
-            db.execute("UPDATE jobs SET status = 'running', updated_at = ? WHERE id = ?", (_now(), row["id"]))
-            db.execute("COMMIT")
-            return row["id"], GenerateRequest.model_validate_json(row["request"])
+                return row["id"], req
         except BaseException:
-            db.execute("ROLLBACK")
+            if db.in_transaction:
+                db.execute("ROLLBACK")
             raise
         finally:
             db.close()

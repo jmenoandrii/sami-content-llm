@@ -92,3 +92,12 @@ def test_url_option_can_be_repeated(fake_reply, valid_content, fixture_html):
     backend = fake_reply(valid_for_example(valid_content).model_dump_json())
     assert run("--url", a, "--url", b).exit_code == 0
     assert backend.calls == 1 and respx.calls.call_count == 2
+
+
+def test_html_file_js_shell_fails_too_little_text(fake_reply, valid_content, tmp_path):
+    backend = fake_reply(valid_content.model_dump_json())
+    shell = tmp_path / "shell.html"
+    shell.write_text('<html><body><div id="app"></div></body></html>', encoding="utf-8")
+    result = run("--html-file", str(shell))
+    assert result.exit_code == 1 and "too_little_text" in result.stderr
+    assert backend.calls == 0

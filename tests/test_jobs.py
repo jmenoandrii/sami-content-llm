@@ -43,3 +43,14 @@ def test_unknown_job_is_none(tmp_path):
 def test_store_survives_reopen(tmp_path, sample_request):
     job = JobStore(tmp_path / "jobs.sqlite").create(sample_request)
     assert JobStore(tmp_path / "jobs.sqlite").get(job).status == "queued"
+
+
+def test_claim_next_marks_corrupt_row_failed_and_returns_next(tmp_path, sample_request):
+    import sqlite3
+
+    store = JobStore(tmp_path / "jobs.sqlite")
+    bad, good = store.create(sample_request), store.create(sample_request)
+    with sqlite3.connect(tmp_path / "jobs.sqlite") as db:
+        db.execute("UPDATE jobs SET request = 'not json' WHERE id = ?", (bad,))
+    assert store.claim_next()[0] == good
+    assert store.get(bad).status == "failed" and store.get(bad).error.startswith("invalid_request")

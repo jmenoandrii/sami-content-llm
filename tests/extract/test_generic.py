@@ -35,3 +35,12 @@ def test_registry_picks_adapter_by_domain(fixture_html):
         assert other.title == "Диван Оксфорд"
     finally:
         _SCRAPERS.pop("example-supplier.ua", None)
+
+
+def test_price_pairs_never_reach_specs():
+    html = (
+        "<table><tr><th>Ціна</th><td>12 500 грн</td></tr><tr><th>Ширина</th><td>210 см</td></tr></table>"
+        "<ul><li>Вартість: 9999 грн</li><li>Price: 100 UAH</li><li>Колір: сірий</li></ul>"
+    )
+    specs = extract_generic(html, None).specs
+    assert specs == {"Ширина": "210 см", "Колір": "сірий"}

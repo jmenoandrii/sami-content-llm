@@ -29,6 +29,7 @@ testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 filterwarnings = ["ignore::urllib3.exceptions.DependencyWarning"]
+markers = ["real_dns: test may perform real DNS lookups"]
 
 [dependency-groups]
 dev = [

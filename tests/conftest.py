@@ -1,3 +1,5 @@
+import socket
+
 import pytest
 
 
@@ -67,3 +69,17 @@ def fixture_html():
 
     base = Path(__file__).parent / "fixtures" / "html"
     return lambda name: (base / name).read_text(encoding="utf-8")
+
+
+@pytest.fixture(autouse=True)
+def no_dns(monkeypatch, request):
+    """Тести не ходять у DNS: вигадані домени «не розв'язуються», а домен з маркером internal_dns — у 10.0.0.7."""
+    from samicontent.extract import fetch
+
+    async def fake_resolve(host: str) -> list[str]:
+        if host == "internal.example":
+            return ["10.0.0.7"]
+        raise socket.gaierror("no dns in tests")
+
+    if "real_dns" not in request.keywords:
+        monkeypatch.setattr(fetch, "resolve", fake_resolve)

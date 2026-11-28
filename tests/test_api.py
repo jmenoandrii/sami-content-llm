@@ -137,3 +137,25 @@ def test_extract_endpoint_returns_page_and_maps_errors(make_client, fixture_html
             err = client.post("/extract", json={"url": url + "x"})
     assert page["title"] == "Диван Оксфорд" and page["specs"]["Ширина"] == "210 см"
     assert err.status_code == 422 and err.json()["detail"]["code"] == "http_error"
+
+
+def test_unknown_backend_in_queue_fails_job_and_worker_survives(make_client, settings, sample_request):
+    store = JobStore(settings.db_path)
+    bad = store.create(sample_request.model_copy(update={"backend": "gone"}))  # бекенд прибрали з конфігу до рестарту
+    good = store.create(sample_request)
+    with make_client() as client:
+        assert wait_for(client, bad)["error"] == "unknown_backend: gone"
+        assert wait_for(client, good)["status"] == "done"
+
+
+def test_corrupt_request_row_fails_job_and_worker_survives(make_client, settings, sample_request):
+    import sqlite3
+
+    store = JobStore(settings.db_path)
+    bad = store.create(sample_request)
+    good = store.create(sample_request)
+    with sqlite3.connect(settings.db_path) as db:
+        db.execute("UPDATE jobs SET request = '{\"broken\": true}' WHERE id = ?", (bad,))
+    with make_client() as client:
+        assert wait_for(client, bad)["error"].startswith("invalid_request")
+        assert wait_for(client, good)["status"] == "done"

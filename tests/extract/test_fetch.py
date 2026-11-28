@@ -87,3 +87,44 @@ async def test_url_and_pasted_text_are_combined(fixture_html):
 
 def test_client_sends_generic_user_agent():
     assert make_client().headers["user-agent"].startswith("samicontent/")
+
+
+@pytest.mark.parametrize(
+    "url",
+    ["http://localhost:8080/admin", "http://127.0.0.1/", "http://10.0.0.5/", "http://169.254.169.254/latest/meta-data", "http://[::1]/"],
+)
+async def test_rejects_internal_hosts(url):
+    async with make_client() as c:
+        assert await code_of(fetch_html(url, c)) == "blocked_host"
+
+
+@respx.mock
+async def test_rejects_redirect_to_internal_host():
+    respx.get(URL).respond(302, headers={"location": "http://127.0.0.1:8080/admin"})
+    async with make_client() as c:
+        assert await code_of(fetch_html(URL, c)) == "blocked_host"
+
+
+@respx.mock
+async def test_total_timeout_covers_slow_drip(monkeypatch):
+    import asyncio
+
+    from samicontent.extract import fetch as fetch_mod
+
+    monkeypatch.setattr(fetch_mod, "TIMEOUT_S", 0.3)
+
+    async def drip():
+        for _ in range(10):
+            await asyncio.sleep(0.1)  # кожен шматок «вчасно», але разом — довше за ліміт
+            yield b"a"
+
+    respx.get(URL).respond(200, headers=HTML, stream=drip())
+    async with make_client() as c:
+        assert await code_of(fetch_html(URL, c)) == "timeout"
+
+
+@respx.mock
+async def test_rejects_hostname_resolving_to_private_address():
+    respx.get("http://internal.example/p").respond(200, headers=HTML, content=b"<p>secret</p>")
+    async with make_client() as c:
+        assert await code_of(fetch_html("http://internal.example/p", c)) == "blocked_host"

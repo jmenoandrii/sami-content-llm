@@ -63,6 +63,8 @@ curl -s -X POST localhost:8765/jobs -H 'content-type: application/json' -d @exam
 curl -s localhost:8765/jobs/<id>
 ```
 
+Сервіс розрахований на **один процес** (один воркер у процесі; другий екземпляр на тій самій БД при старті поверне в чергу задачі першого). За замовчуванням слухає лише `127.0.0.1`; якщо відкриваєте його в мережу (напр. для PrestaShop-модуля), задайте `SAMICONTENT_API_TOKEN`. Завантаження сторінок не ходить на `localhost`, приватні та службові адреси (`blocked_host`), зокрема через перенаправлення, і обмежене 15 с на весь запит.
+
 Налаштування (`SAMICONTENT_*`): `DB_PATH` (`var/jobs.sqlite`), `BACKENDS_PATH` (`config/backends.yaml`), `STYLE_EXAMPLES_PATH`, `API_TOKEN` (якщо задано — потрібен `Authorization: Bearer …`).
 
 ## Джерела даних

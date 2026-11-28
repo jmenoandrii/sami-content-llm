@@ -72,6 +72,7 @@ async def generate(
     messages = build_messages(req, page, examples)
     schema = GeneratedContent.model_json_schema() if cfg.json_schema else None
     raw: list[str] = []
+    best: tuple[GeneratedContent, list[Violation]] | None = None
     content: GeneratedContent | None = None
     violations: list[Violation] = []
     error: str | None = None
@@ -83,6 +84,8 @@ async def generate(
         try:
             content = normalize(GeneratedContent.model_validate(parse_json_reply(reply)), req)
             violations, error = validate(content, req), None
+            if best is None or len(violations) <= len(best[1]):
+                best = (content, violations)
             feedback = _feedback(violations) if violations else None
         except ValueError as e:
             content, violations = None, []
@@ -96,6 +99,8 @@ async def generate(
         if attempt < MAX_ATTEMPTS:
             messages = [*messages, {"role": "assistant", "content": reply}, {"role": "user", "content": feedback}]
 
+    if content is None and best is not None:  # остання спроба не розібралась, але раніша була придатна
+        (content, violations), error = best, None
     return GenerationResult(
         content=content,
         violations=violations,

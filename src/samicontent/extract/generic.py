@@ -52,6 +52,8 @@ def specs_from_tree(tree: LexborHTMLParser) -> dict[str, str]:
 
     def put(key: str, value: str, max_key: int = _MAX_KEY_CHARS) -> None:
         key, value = _clean(key).rstrip(":"), _clean(value)
+        if _PRICE_HEADER.search(key):
+            return  # ціни не мають потрапляти в запит
         if key and value and len(key) <= max_key and key not in specs:
             specs[key] = value
 

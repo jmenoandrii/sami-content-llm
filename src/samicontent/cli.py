@@ -10,7 +10,7 @@ import typer
 from pydantic import ValidationError
 
 from .backends import BackendConfig, ChatBackend, OpenAICompatBackend, default_backend_name, load_backends
-from .extract import ExtractionError, extract_generic, extract_source, make_client, merge_parts
+from .extract import MIN_TEXT_CHARS, ExtractionError, extract_generic, extract_source, make_client, merge_parts
 from .generate import GenerationResult, generate
 from .prompt import load_style_examples
 from .schemas import ExtractedPage, GenerateRequest, PagePart, Source
@@ -32,6 +32,9 @@ def _fail(message: str) -> None:
 async def _page(req: GenerateRequest, url: list[str], text_file: Path | None, html_file: Path | None) -> ExtractedPage:
     if html_file is not None:
         page = extract_generic(html_file.read_text(encoding="utf-8"), None)
+        found = len(page.text) + sum(len(k) + len(v) for k, v in page.specs.items())
+        if found < MIN_TEXT_CHARS:
+            raise ExtractionError("too_little_text", f"{found} < {MIN_TEXT_CHARS} символів — вставте текст вручну")
         part = PagePart(url=str(html_file), title=page.title, text=page.text, specs=page.specs)
         return merge_parts([part]).model_copy(update={"url": None})
     if text_file is not None:

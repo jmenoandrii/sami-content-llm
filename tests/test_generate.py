@@ -86,3 +86,11 @@ async def test_result_carries_source_warnings(sample_request, valid_content):
     page = PAGE.model_copy(update={"warnings": ["сторінку пропущено"]})
     result = await generate(sample_request, page, FakeBackend([valid_content.model_dump_json()]), CFG, [])
     assert result.source_warnings == ["сторінку пропущено"]
+
+
+async def test_parsed_attempt_kept_when_retry_is_invalid_json(sample_request, valid_content):
+    almost = valid_content.model_copy(update={"meta_title": "Д" * 61})
+    result = await generate(sample_request, PAGE, FakeBackend([almost.model_dump_json(), "обірвано {"]), CFG, [])
+    assert result.attempts == 2 and result.error is None
+    assert result.content is not None and result.content.meta_title == "Д" * 61
+    assert [(v.field, v.code) for v in result.violations] == [("meta_title", "too_long")]

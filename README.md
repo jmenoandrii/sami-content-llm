@@ -15,7 +15,14 @@
 ## Вимоги
 
 - Python 3.12 і [uv](https://docs.astral.sh/uv/)
-- Ollama з моделлю за замовчуванням: `ollama pull qwen2.5:3b`
+- Ollama з моделлю за замовчуванням:
+
+  ```bash
+  ollama pull qwen2.5:3b
+  ollama create samicontent-qwen2.5-3b -f examples/ollama/qwen2.5-3b-16k.Modelfile
+  ```
+
+  Ollama за замовчуванням завантажує модель із вікном контексту 4096 токенів і мовчки обрізає довший запит. OpenAI-сумісний ендпоінт не приймає `num_ctx`, тому вікно (16 384) задається у Modelfile похідної моделі. Перевірити: колонка `CONTEXT` в `ollama ps`.
 
 ## Запуск
 
@@ -33,9 +40,11 @@ make serve    # HTTP API на http://127.0.0.1:8765
 
 ```bash
 uv run samicontent generate --request examples/request_sofa.json \
-    (--html-file PAGE.html | --url https://… | --text-file TEXT.txt) \
+    (--html-file PAGE.html | --url https://… [--url https://…] | --text-file TEXT.txt) \
     [--backend ollama-base] [--examples style.jsonl] [--out result.json]
 ```
+
+`--url` можна повторити до 5 разів, якщо товар описано на кількох сторінках постачальника (напр. два варіанти моделі). Тексти сторінок ідуть у запит блоками із заголовком сторінки; характеристики, що відрізняються, позначаються сторінкою: `Ширина: 170 см (Диван Барон 2) / 225 см (Диван Барон 3)`. Сторінка, що не завантажилась, пропускається з попередженням у `source_warnings`. Загальний обсяг тексту джерел у запиті — до 6000 символів (короткі сторінки віддають невикористаний бюджет довгим).
 
 Код виходу: `0` — без порушень, `2` — є порушення (результат усе одно надруковано), `1` — помилка.
 

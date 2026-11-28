@@ -82,3 +82,17 @@ def test_load_style_examples_missing_file_is_empty(tmp_path):
 def test_example_file_loads():
     examples = load_style_examples(EXAMPLES_FILE)
     assert len(examples) == 1 and examples[0].output.description.startswith("<h1><strong>Повний опис")
+
+
+def test_multi_page_source_lists_all_urls(sample_request):
+    from samicontent.schemas import PagePart
+
+    parts = [PagePart(url="https://s.example/a", title="A"), PagePart(url="https://s.example/b", title="B")]
+    page = PAGE.model_copy(update={"parts": parts})
+    text = user_text(build_messages(sample_request, page, []))
+    assert "https://s.example/a" in text and "https://s.example/b" in text
+    assert "варіанти одного товару" in text and "не роби з них окремі секції" in text
+
+
+def test_single_page_source_has_no_variants_note(sample_request):
+    assert "варіанти одного товару" not in user_text(build_messages(sample_request, PAGE, []))

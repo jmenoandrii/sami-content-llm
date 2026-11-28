@@ -1,0 +1,11 @@
+{
+  "product": {"id_product": null, "name": "Диван Барон", "brand": "Віка", "category": "Дивани", "current": {}},
+  "source": {"text": "див. --url"},
+  "allowed_features": [
+    {"id_feature": 7, "name": "Матеріал каркаса", "values": [{"id_feature_value": 412, "value": "Бук"}, {"id_feature_value": 413, "value": "ДСП"}, {"id_feature_value": 415, "value": "Сосна"}]},
+    {"id_feature": 9, "name": "Механізм трансформації", "values": [{"id_feature_value": 501, "value": "Єврокнижка"}, {"id_feature_value": 503, "value": "Нерозкладний"}]},
+    {"id_feature": 11, "name": "Кількість місць", "values": [{"id_feature_value": 601, "value": "2"}, {"id_feature_value": 602, "value": "3"}]}
+  ],
+  "allowed_tags": ["диван", "прямий диван", "диван для кабінету"],
+  "mode": "new"
+}

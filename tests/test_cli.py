@@ -1,4 +1,6 @@
 import json
+
+import respx
 from pathlib import Path
 
 import pytest
@@ -79,3 +81,14 @@ def test_unknown_backend_exit_1(fake_reply, valid_content):
 def test_missing_request_file_exit_1_with_message():
     result = runner.invoke(cli.app, ["generate", "--request", "nope.json", "--backends", str(BACKENDS)])
     assert result.exit_code == 1 and "nope.json" in result.stderr
+
+
+@respx.mock
+def test_url_option_can_be_repeated(fake_reply, valid_content, fixture_html):
+    a, b = "https://shop.example/a", "https://shop.example/b"
+    html = fixture_html("generic_sofa.html").encode()
+    respx.get(a).respond(200, headers={"content-type": "text/html"}, content=html)
+    respx.get(b).respond(200, headers={"content-type": "text/html"}, content=html)
+    backend = fake_reply(valid_for_example(valid_content).model_dump_json())
+    assert run("--url", a, "--url", b).exit_code == 0
+    assert backend.calls == 1 and respx.calls.call_count == 2

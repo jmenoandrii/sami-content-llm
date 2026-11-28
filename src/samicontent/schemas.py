@@ -46,14 +46,29 @@ class ProductContext(BaseModel):
     current: CurrentFields = Field(default_factory=CurrentFields)
 
 
+MAX_SOURCE_URLS = 5
+
+
 class Source(BaseModel):
+    """Звідки брати дані: одна чи кілька сторінок постачальника та/або вставлений текст."""
+
     url: HttpUrl | None = None
+    urls: list[HttpUrl] = Field(default_factory=list)
     text: str | None = None
 
+    def all_urls(self) -> list[str]:
+        seen: list[str] = []
+        for u in ([self.url] if self.url else []) + list(self.urls):
+            if str(u) not in seen:
+                seen.append(str(u))
+        return seen
+
     @model_validator(mode="after")
-    def _url_or_text(self) -> "Source":
-        if self.url is None and not (self.text and self.text.strip()):
-            raise ValueError("source needs url or text")
+    def _check(self) -> "Source":
+        if not self.all_urls() and not (self.text and self.text.strip()):
+            raise ValueError("source needs url(s) or text")
+        if len(self.all_urls()) > MAX_SOURCE_URLS:
+            raise ValueError(f"не більше {MAX_SOURCE_URLS} сторінок на товар")
         return self
 
 
@@ -83,10 +98,24 @@ class Violation(BaseModel):
     detail: str
 
 
+class PagePart(BaseModel):
+    """Одна сторінка постачальника до злиття."""
+
+    url: str
+    title: str = ""
+    text: str = ""
+    specs: dict[str, str] = Field(default_factory=dict)
+
+
 class ExtractedPage(BaseModel):
-    """Те, що вдалося витягнути зі сторінки постачальника або вставленого тексту."""
+    """Те, що вдалося витягнути зі сторінок постачальника та/або вставленого тексту.
+
+    `text` і `specs` — злиття частин (`parts`); `warnings` — пропущені сторінки, скорочення тексту.
+    """
 
     url: str | None = None
     title: str = ""
     text: str
     specs: dict[str, str] = Field(default_factory=dict)
+    parts: list[PagePart] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)

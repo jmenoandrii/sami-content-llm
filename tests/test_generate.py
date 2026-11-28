@@ -80,3 +80,9 @@ async def test_schema_passed_only_when_backend_supports_it(sample_request, valid
 async def test_records_backend_model_latency(sample_request, valid_content):
     result = await generate(sample_request, PAGE, FakeBackend([valid_content.model_dump_json()]), CFG, [])
     assert result.backend == "fake" and result.model == "fake-model" and result.latency_ms >= 0
+
+
+async def test_result_carries_source_warnings(sample_request, valid_content):
+    page = PAGE.model_copy(update={"warnings": ["сторінку пропущено"]})
+    result = await generate(sample_request, page, FakeBackend([valid_content.model_dump_json()]), CFG, [])
+    assert result.source_warnings == ["сторінку пропущено"]

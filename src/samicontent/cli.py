@@ -10,10 +10,10 @@ import typer
 from pydantic import ValidationError
 
 from .backends import BackendConfig, ChatBackend, OpenAICompatBackend, default_backend_name, load_backends
-from .extract import ExtractionError, extract_generic, extract_source, make_client
+from .extract import ExtractionError, extract_generic, extract_source, make_client, merge_parts
 from .generate import GenerationResult, generate
 from .prompt import load_style_examples
-from .schemas import ExtractedPage, GenerateRequest, Source
+from .schemas import ExtractedPage, GenerateRequest, PagePart, Source
 from .settings import Settings
 
 app = typer.Typer(add_completion=False, no_args_is_help=True)
@@ -29,13 +29,15 @@ def _fail(message: str) -> None:
     raise typer.Exit(EXIT_ERROR)
 
 
-async def _page(req: GenerateRequest, url: str | None, text_file: Path | None, html_file: Path | None) -> ExtractedPage:
+async def _page(req: GenerateRequest, url: list[str], text_file: Path | None, html_file: Path | None) -> ExtractedPage:
     if html_file is not None:
-        return extract_generic(html_file.read_text(encoding="utf-8"), None)
+        page = extract_generic(html_file.read_text(encoding="utf-8"), None)
+        part = PagePart(url=str(html_file), title=page.title, text=page.text, specs=page.specs)
+        return merge_parts([part]).model_copy(update={"url": None})
     if text_file is not None:
         source = Source(text=text_file.read_text(encoding="utf-8"))
-    elif url is not None:
-        source = Source(url=url)
+    elif url:
+        source = Source(urls=url)
     else:
         source = req.source
     async with make_client() as http:
@@ -50,7 +52,7 @@ async def _run(req: GenerateRequest, cfg: BackendConfig, page_args, examples_pat
 @app.command("generate")
 def generate_cmd(
     request: Annotated[Path, typer.Option(help="JSON із GenerateRequest")],
-    url: Annotated[str | None, typer.Option(help="Сторінка постачальника")] = None,
+    url: Annotated[list[str] | None, typer.Option(help="Сторінка постачальника (можна кілька разів)")] = None,
     text_file: Annotated[Path | None, typer.Option(help="Файл із вставленим текстом")] = None,
     html_file: Annotated[Path | None, typer.Option(help="Збережена HTML-сторінка (без мережі)")] = None,
     backend: Annotated[str | None, typer.Option(help="Назва бекенда з конфігу")] = None,
@@ -75,7 +77,7 @@ def generate_cmd(
         _fail(f"невідомий бекенд: {name} (є: {', '.join(configs)})")
 
     try:
-        result = asyncio.run(_run(req, configs[name], (url, text_file, html_file), examples or settings.style_examples_path))
+        result = asyncio.run(_run(req, configs[name], (url or [], text_file, html_file), examples or settings.style_examples_path))
     except ExtractionError as e:
         _fail(f"не вдалося отримати сторінку: {e.code} {e.detail}")
 

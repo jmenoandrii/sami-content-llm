@@ -3,7 +3,7 @@
 backends:
   - name: ollama-base
     base_url: http://localhost:11434/v1
-    model: qwen2.5:3b          # плейсхолдер; базову модель обираємо в Плані 2
+    model: samicontent-qwen2.5-3b   # = qwen2.5:3b з num_ctx 16384 (examples/ollama/); базову модель обираємо в Плані 2
     json_schema: true          # Ollama підтримує response_format json_schema
 
   - name: mlx-lora

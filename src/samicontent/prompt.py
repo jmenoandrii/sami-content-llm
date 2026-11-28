@@ -45,9 +45,16 @@ def user_prompt(req: GenerateRequest, page: ExtractedPage) -> str:
         lines += ["", "Поточний короткий опис:", p.current.description_short or "—"]
         lines += ["", "Поточний опис (перепиши його, збережи факти):", p.current.description or "—"]
 
-    lines += ["", f"Джерело: {page.url or 'текст, вставлений менеджером'}"]
+    urls = [part.url for part in page.parts] or ([page.url] if page.url else [])
+    lines += ["", f"Джерело: {', '.join(urls) if urls else 'текст, вставлений менеджером'}"]
     if page.title:
         lines.append(f"Назва на сторінці: {page.title}")
+    if len(page.parts) > 1:
+        lines.append(
+            "Сторінки нижче (блоки «###») описують варіанти одного товару: не роби з них окремі секції опису, "
+            "напиши один опис товару, а відмінності варіантів (розміри, кількість місць) згадай у тексті. "
+            "Розбіжні характеристики позначені назвою варіанта в дужках."
+        )
     lines += ["", "Текст постачальника:", page.text or "—"]
     if page.specs:
         lines += ["", "Характеристики зі сторінки:", *(f"- {k}: {v}" for k, v in page.specs.items())]

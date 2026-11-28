@@ -22,6 +22,7 @@ class GenerationResult(BaseModel):
     latency_ms: int
     raw_replies: list[str]
     error: str | None
+    source_warnings: list[str] = []
 
 
 def parse_json_reply(text: str) -> dict:
@@ -104,4 +105,5 @@ async def generate(
         latency_ms=int((time.monotonic() - started) * 1000),
         raw_replies=raw,
         error=error,
+        source_warnings=list(page.warnings),
     )

@@ -177,6 +177,63 @@ def dataset_export_cmd(
         typer.echo(f"  {cat}: {n} товарів, характеристик {len(opts)} з {len(full.get(key, []))} (закритих {closed})")
 
 
+# Зразки стилю (по 2 з групи): МОДЕРН шеніл і екошкіра — ті, що цитує SKILL.md; KEN і ГРАС; MATIS і MARK велюр
+DEFAULT_STYLE_IDS = "983,946,956,948,906,918"
+
+
+@dataset_app.command("split")
+def dataset_split_cmd(
+    catalog: Annotated[Path, typer.Option(help="catalog.jsonl з dataset export")] = Path("data/catalog.jsonl"),
+    reference: Annotated[Path, typer.Option(help="reference.jsonl з dataset reference")] = Path("data/reference/reference.jsonl"),
+    style_ids: Annotated[str, typer.Option(help="id товарів-зразків стилю через кому")] = DEFAULT_STYLE_IDS,
+    seed: Annotated[int, typer.Option()] = 71,
+    val_refs: Annotated[int, typer.Option(help="Скільки еталонів у val")] = 8,
+    out: Annotated[Path, typer.Option(help="Вихідний JSON")] = Path("data/splits.json"),
+) -> None:
+    """Розбити каталог на train/val/test за сімействами моделей і перевірити витік."""
+    import json
+
+    from selectolax.lexbor import LexborHTMLParser
+
+    from .dataset.catalog import CatalogProduct
+    from .dataset.clean import clean_html, model_key, scrub_contacts_prices
+    from .dataset.split import flagged_eval_ids, leakage_report, split
+
+    products = [CatalogProduct.model_validate_json(line) for line in catalog.read_text(encoding="utf-8").splitlines() if line]
+    refs = [json.loads(line) for line in reference.read_text(encoding="utf-8").splitlines() if line]
+    ref_ids = [r["id_product"] for r in refs if r.get("id_product")]
+    styles = [int(x) for x in style_ids.split(",") if x.strip()]
+
+    texts, scrubbed = {}, 0
+    for p in products:
+        html = clean_html(p.description_short + p.description)
+        plain = LexborHTMLParser(f"<html><body>{html}</body></html>").body.text(separator=" ")
+        plain, removed = scrub_contacts_prices(plain)
+        scrubbed += bool(removed)
+        texts[p.id_product] = plain
+    # для еталонних товарів справжня ціль — еталонний текст, а не старий опис у каталозі
+    for r in refs:
+        if r.get("id_product") in texts:
+            texts[r["id_product"]] = f"{r.get('short', '')} {r.get('full', '')}".strip()
+    keys = {p.id_product: model_key(p) for p in products}
+    groups = {r["id_product"]: r.get("group", "") for r in refs if r.get("id_product")}
+    result = split(products, ref_ids, styles, seed=seed, val_refs=val_refs, texts=texts, ref_groups=groups)
+    report = leakage_report(result, texts, keys)
+
+    out.parent.mkdir(parents=True, exist_ok=True)
+    excluded = flagged_eval_ids(report, ref_ids)
+    payload = {"seed": seed, **result, "eval_exclude": excluded, "keys": {str(k): v for k, v in keys.items()}, "leakage": report.model_dump()}
+    out.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
+    fam = {s: len({keys[i] for i in result[s]}) for s in ("train", "val", "test")}
+    for s in ("train", "val", "test"):
+        typer.echo(f"{s}: {len(result[s])} товарів, {fam[s]} сімейств")
+    typer.echo(f"еталон: val {len(result['ref_val'])}, test {len(result['ref_test'])}, зразки стилю {len(result['style'])}")
+    typer.echo(f"ціни/контакти прибрано в {scrubbed} товарах")
+    typer.echo(f"спільних model_key: {sum(len(v) for v in report.shared_keys.values())}")
+    typer.echo(f"не в автоматичній оцінці (текст близький до train): {len(excluded)}")
+    typer.echo(f"пар eval↔train зі збігом 8-грамів ≥50 %: {len(report.ngram_pairs)} → {out}")
+
+
 @app.command("serve")
 def serve_cmd(
     host: Annotated[str, typer.Option()] = "127.0.0.1",

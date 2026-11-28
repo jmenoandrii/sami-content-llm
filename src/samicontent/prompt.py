@@ -7,6 +7,7 @@ from string import Template
 from pydantic import BaseModel
 
 from .schemas import ExtractedPage, GeneratedContent, GenerateRequest
+from .skill import SKILL_HEADING
 from .validate import ALLOWED_TAGS, LIMITS, SECTION_TITLES
 
 
@@ -73,9 +74,13 @@ def user_prompt(req: GenerateRequest, page: ExtractedPage) -> str:
 
 
 def build_messages(
-    req: GenerateRequest, page: ExtractedPage, examples: list[StyleExample]
+    req: GenerateRequest, page: ExtractedPage, examples: list[StyleExample], skill: str | None = None
 ) -> list[dict[str, str]]:
-    messages = [{"role": "system", "content": system_prompt()}]
+    """Без `skill` вивід ідентичний для всіх бекендів; `skill` додає лише вчитель."""
+    system = system_prompt()
+    if skill:
+        system = f"{system}\n\n{SKILL_HEADING}\n\n{skill}"
+    messages = [{"role": "system", "content": system}]
     for ex in examples:
         messages.append({"role": "user", "content": ex.input})
         messages.append({"role": "assistant", "content": ex.output.model_dump_json()})

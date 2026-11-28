@@ -17,6 +17,8 @@ from .schemas import ExtractedPage, GenerateRequest, PagePart, Source
 from .settings import Settings
 
 app = typer.Typer(add_completion=False, no_args_is_help=True)
+dataset_app = typer.Typer(no_args_is_help=True, help="Побудова датасету")
+app.add_typer(dataset_app, name="dataset")
 
 # Точка підміни бекенда (тести підставляють сюди дублер).
 backend_factory: Callable[[BackendConfig], ChatBackend] = OpenAICompatBackend
@@ -91,6 +93,42 @@ def generate_cmd(
     if result.content is None:
         raise typer.Exit(EXIT_ERROR)
     raise typer.Exit(EXIT_VIOLATIONS if result.violations else EXIT_OK)
+
+
+def load_product_names(dsn: str) -> list[tuple[int, str]]:
+    from .dataset.db import product_names
+
+    return product_names(dsn)
+
+
+@dataset_app.command("reference")
+def dataset_reference_cmd(
+    dir: Annotated[Path, typer.Option(help="Тека з еталонними *.md")] = Path("data/reference/host-texts"),
+    manual: Annotated[Path, typer.Option(help="YAML «назва: id_product»")] = Path("data/reference/manual_map.yaml"),
+    out: Annotated[Path, typer.Option(help="Вихідний JSONL")] = Path("data/reference/reference.jsonl"),
+    dsn: Annotated[str | None, typer.Option(help="mysql://… (типово SAMICONTENT_CATALOG_DSN)")] = None,
+) -> None:
+    """Розібрати еталонні тексти й зіставити їх із товарами каталогу."""
+    import json
+
+    import yaml
+
+    from .dataset.reference import match_reference, parse_reference
+
+    dsn = dsn or Settings().catalog_dsn
+    if not dsn:
+        _fail("не задано DSN: --dsn або SAMICONTENT_CATALOG_DSN")
+    mapping = yaml.safe_load(manual.read_text(encoding="utf-8")) if manual.is_file() else {}
+    matches = match_reference(parse_reference(dir), load_product_names(dsn), mapping or {})
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with out.open("w", encoding="utf-8") as f:
+        for m in matches:
+            f.write(json.dumps({**m.ref.model_dump(), "id_product": m.id_product, "candidates": m.candidates}, ensure_ascii=False) + "\n")
+    ok = sum(1 for m in matches if m.id_product)
+    typer.echo(f"зіставлено {ok}/{len(matches)} → {out}")
+    for m in matches:
+        if not m.id_product:
+            typer.echo(f"  ? {m.ref.group}: {m.ref.name} — кандидати {m.candidates or 'немає'}")
 
 
 @app.command("serve")

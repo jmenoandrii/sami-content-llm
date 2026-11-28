@@ -12,3 +12,4 @@ class Settings(BaseSettings):
     backends_path: Path = Path("config/backends.yaml")
     style_examples_path: Path | None = None
     api_token: str | None = None
+    catalog_dsn: str | None = None  # mysql://user:pass@host:port/db — лише читання

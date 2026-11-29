@@ -61,8 +61,17 @@ async def smoke_eval(
 ) -> list[SmokeRow]:
     rows: list[SmokeRow] = []
     for name, (cfg, backend) in backends.items():
+        failure: str | None = None  # бекенд упав (напр. 501 від Ollama) — решту кейсів не викликаємо
         for req, page in cases[:limit]:
-            r = await generate(req, page, backend, cfg, [])
+            if failure is None:
+                try:
+                    r = await generate(req, page, backend, cfg, [])
+                except Exception as e:  # noqa: BLE001 — один зламаний кандидат не зупиняє порівняння
+                    failure = f"backend_error: {str(e)[:200]}"
+            if failure is not None:
+                rows.append(SmokeRow(backend=name, model=cfg.model, id_product=req.product.id_product or 0,
+                                     valid=False, violations=0, latency_ms=0, chars=0, error=failure))
+                continue
             rows.append(
                 SmokeRow(
                     backend=name,

@@ -89,3 +89,23 @@ def test_smoke_command_uses_only_val_references(tmp_path, monkeypatch, valid_con
     assert len(seen) == 1 and "Стілець N2" in seen[0]
     assert json.loads(out.read_text(encoding="utf-8").splitlines()[0])["id_product"] == 2
     assert "a | ma | 1 | 100 %" in result.stdout
+
+
+class _Broken:
+    calls = 0
+
+    async def complete(self, messages, schema):
+        self.calls += 1
+        raise RuntimeError("Error code: 501 - structured output is unavailable")
+
+
+def test_backend_failure_is_recorded_and_other_backends_still_run(valid_content):
+    valid = valid_content.model_copy(update={"features": [], "tags": ["диван"]}).model_dump_json()
+    cases = [build_case(PRODUCT.model_copy(update={"id_product": i}), ALLOWED) for i in (1, 2)]
+    broken = _Broken()
+    backends = {"broken": (_cfg("broken"), broken), "good": (_cfg("good"), RepeatBackend(valid))}
+    rows = asyncio.run(smoke_eval(cases, backends))
+    assert [(r.backend, r.id_product) for r in rows] == [("broken", 1), ("broken", 2), ("good", 1), ("good", 2)]
+    assert all(not r.valid and r.content is None and "501" in r.error for r in rows if r.backend == "broken")
+    assert broken.calls == 1  # бекенд, що впав, далі не викликається
+    assert all(r.valid for r in rows if r.backend == "good")

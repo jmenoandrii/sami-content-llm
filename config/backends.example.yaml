@@ -17,10 +17,10 @@ backends:
 
   - name: gemini-teacher                 # модель-вчитель (Plan 2, задача 6): samicontent dataset teacher
     base_url: https://generativelanguage.googleapis.com/v1beta/openai/
-    model: gemini-3.8-flash              # обрано 2026-11-29 зі списку GET {base_url}models
+    model: gemini-4-hydrogen             # обрано сліпим порівнянням 2026-11-30; нею згенеровано навчальні тексти
     api_key_env: GEMINI_API_KEY          # ключ — у .env, не тут
     json_schema: true
     temperature: 0.7
-    max_tokens: 8192                     # JSON ≈ 1.5k токенів + «думання»
+    max_tokens: 65536                    # пакет 30 товарів (--batch-size 30) разом із «думанням»
     reasoning_effort: low
-    timeout_s: 180
+    timeout_s: 600

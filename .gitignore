@@ -12,3 +12,6 @@ config/backends.yaml
 tests/fixtures/html/private/
 .superpowers/
 config/candidates.yaml
+
+# курсова: вказівки, пояснювальна записка, презентація (приватно)
+coursework/

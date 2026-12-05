@@ -269,6 +269,99 @@ def dataset_smoke_cmd(
                    f"{s.latency_median_ms:.0f} | {s.chars_median:.0f}".replace("%", " %"))
 
 
+@dataset_app.command("teacher")
+def dataset_teacher_cmd(
+    backend: Annotated[str, typer.Option(help="Бекенд вчителя з backends.yaml")] = "gemini-teacher",
+    backends: Annotated[Path, typer.Option(help="YAML бекендів")] = Path("config/backends.yaml"),
+    data_dir: Annotated[Path, typer.Option(help="Тека з catalog.jsonl, splits.json, allowed.json, reference/")] = Path("data"),
+    skill: Annotated[Path, typer.Option(help="SEO-скіл вчителя")] = Path("skills/seo-product-copy/SKILL.md"),
+    splits: Annotated[str, typer.Option(help="Вибірки через кому (test — ніколи)")] = "train,val",
+    limit: Annotated[int | None, typer.Option(help="Пробний прогін: N товарів з різних сімейств")] = None,
+    budget: Annotated[float | None, typer.Option(help="Стоп, коли оцінка витрат перевищить N USD")] = None,
+    price_in: Annotated[float, typer.Option(help="USD за 1 млн вхідних токенів")] = 0.0,
+    price_out: Annotated[float, typer.Option(help="USD за 1 млн вихідних токенів (з «думанням»)")] = 0.0,
+    out: Annotated[Path, typer.Option(help="JSONL результатів (дописується, повторний запуск продовжує)")] = Path(
+        "data/teacher/teacher.jsonl"
+    ),
+    estimate_only: Annotated[bool, typer.Option(help="Лише оцінка вартості, без викликів API")] = False,
+    batch_size: Annotated[int, typer.Option(help="Товарів в одному запиті (варіанти однієї моделі — разом)")] = 1,
+    active_only: Annotated[bool, typer.Option(help="Лише активні товари")] = False,
+    min_features: Annotated[int, typer.Option(help="Лише товари щонайменше з N характеристиками")] = 0,
+) -> None:
+    """Згенерувати цільові тексти вчителем для train/val (без еталонів, зразків стилю й eval_exclude)."""
+    import json
+    import random
+
+    from dotenv import load_dotenv
+
+    from .dataset.catalog import CatalogProduct
+    from .dataset.clean import model_key
+    from .dataset.teacher import (
+        REPLY_CHARS,
+        _batches,
+        _chars_cost,
+        batch_messages,
+        build_case,
+        estimate_cost,
+        load_records,
+        run_teacher,
+        style_block,
+    )
+    from .prompt import build_messages
+    from .skill import load_skill
+
+    names = [s.strip() for s in splits.split(",") if s.strip()]
+    if "test" in names:
+        _fail("test вчителю не віддаємо")
+        raise typer.Exit(EXIT_ERROR)
+    load_dotenv(".env")  # як Settings: .env у поточній теці
+    split_data = json.loads((data_dir / "splits.json").read_text(encoding="utf-8"))
+    allowed = json.loads((data_dir / "allowed.json").read_text(encoding="utf-8"))
+    excluded = {*split_data.get("ref_val", []), *split_data.get("ref_test", []), *split_data.get("style", []),
+                *split_data.get("eval_exclude", [])}
+    wanted = {i for n in names for i in split_data[n]} - excluded
+    catalog = [CatalogProduct.model_validate_json(line)
+               for line in (data_dir / "catalog.jsonl").read_text(encoding="utf-8").splitlines() if line]
+    families: dict[str, list[CatalogProduct]] = {}
+    selected = (p for p in catalog if p.id_product in wanted and len(p.feature_values) >= min_features
+                and (p.active or not active_only))
+    for p in sorted(selected, key=lambda p: p.id_product):
+        families.setdefault(model_key(p), []).append(p)
+    order = list(families.values())
+    random.Random(split_data.get("seed", 71)).shuffle(order)
+    products = [fam[0] for fam in order][:limit] if limit else [p for fam in order for p in fam]
+
+    style_ids = set(split_data.get("style", []))
+    ref_lines = (data_dir / "reference" / "reference.jsonl").read_text(encoding="utf-8").splitlines()
+    refs = [json.loads(line) for line in ref_lines if line.strip()]
+    skill_text = load_skill(skill) + "\n\n" + style_block([r for r in refs if r.get("id_product") in style_ids])
+
+    done = load_records(out)
+    todo = [p for p in products if not (done.get(p.id_product) and done[p.id_product].result.content)]
+    if batch_size > 1:
+        groups: dict[str, list[CatalogProduct]] = {}
+        for p in todo:
+            groups.setdefault(model_key(p), []).append(p)
+        batches = _batches(list(groups.values()), batch_size)
+        cost = sum(_chars_cost(len("".join(m["content"] for m in batch_messages([build_case(p, allowed) for p in b], skill_text))),
+                               REPLY_CHARS * len(b), price_in, price_out) for b in batches)
+        requests = len(batches)
+    else:
+        prompts = ["".join(m["content"] for m in build_messages(*build_case(p, allowed), [], skill_text)) for p in todo]
+        cost, requests = estimate_cost(prompts, price_in, price_out), len(todo)
+    typer.echo(f"товарів: {len(todo)} (уже готово: {len(products) - len(todo)}), запитів: {requests}, оцінка: ${cost:.2f}")
+    if estimate_only:
+        return
+
+    cfg = load_backends(backends)[backend]
+    report = asyncio.run(run_teacher(products, allowed, out, backend_factory(cfg), cfg, skill_text,
+                                     budget_usd=budget, price_in=price_in, price_out=price_out, batch_size=batch_size))
+    typer.echo(f"згенеровано: {report.generated}, готових: {report.ready}, з порушеннями: {report.with_violations}, "
+               f"помилок: {report.failed}, пропущено: {report.skipped}, вартість ≈ ${report.cost_usd:.2f}")
+    if report.stopped:
+        typer.echo(f"зупинено: {report.stopped} — повторний запуск продовжить", err=True)
+
+
 @app.command("serve")
 def serve_cmd(
     host: Annotated[str, typer.Option()] = "127.0.0.1",

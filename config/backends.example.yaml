@@ -14,3 +14,13 @@ backends:
     base_url: https://api.example.com/v1 # обирається в Плані 2
     model: CHANGE-ME
     api_key_env: SAMICONTENT_API_KEY
+
+  - name: gemini-teacher                 # модель-вчитель (Plan 2, задача 6): samicontent dataset teacher
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+    model: gemini-3.8-flash              # обрано 2026-11-29 зі списку GET {base_url}models
+    api_key_env: GEMINI_API_KEY          # ключ — у .env, не тут
+    json_schema: true
+    temperature: 0.7
+    max_tokens: 8192                     # JSON ≈ 1.5k токенів + «думання»
+    reasoning_effort: low
+    timeout_s: 180

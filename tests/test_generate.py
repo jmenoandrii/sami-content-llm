@@ -94,3 +94,11 @@ async def test_parsed_attempt_kept_when_retry_is_invalid_json(sample_request, va
     assert result.attempts == 2 and result.error is None
     assert result.content is not None and result.content.meta_title == "Д" * 50
     assert [(v.field, v.code) for v in result.violations] == [("meta_title", "too_long")]
+
+
+async def test_skill_goes_to_system_message_only_when_given(sample_request, valid_content):
+    backend = FakeBackend([valid_content.model_dump_json()] * 2)
+    await generate(sample_request, PAGE, backend, CFG, [], skill="ПРАВИЛО-ВЧИТЕЛЯ")
+    await generate(sample_request, PAGE, backend, CFG, [])
+    assert "ПРАВИЛО-ВЧИТЕЛЯ" in backend.calls[0][0][0]["content"]
+    assert "ПРАВИЛО-ВЧИТЕЛЯ" not in backend.calls[1][0][0]["content"]

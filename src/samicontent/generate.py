@@ -68,8 +68,9 @@ async def generate(
     backend: ChatBackend,
     cfg: BackendConfig,
     examples: list[StyleExample],
+    skill: str | None = None,
 ) -> GenerationResult:
-    messages = build_messages(req, page, examples)
+    messages = build_messages(req, page, examples, skill)
     schema = GeneratedContent.model_json_schema() if cfg.json_schema else None
     raw: list[str] = []
     best: tuple[GeneratedContent, list[Violation]] | None = None

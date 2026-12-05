@@ -59,6 +59,13 @@ def user_prompt(req: GenerateRequest, page: ExtractedPage) -> str:
     lines += ["", "Текст постачальника:", page.text or "—"]
     if page.specs:
         lines += ["", "Характеристики зі сторінки:", *(f"- {k}: {v}" for k, v in page.specs.items())]
+    if req.siblings:
+        lines += [
+            "",
+            "Сусідні варіанти цієї моделі вже описано так. Пиши інакше: інший зачин, інші речення й акценти, "
+            "але ті самі факти моделі:",
+            *(f"- {s}" for s in req.siblings),
+        ]
 
     lines.append("")
     if req.allowed_features:

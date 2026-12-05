@@ -1,8 +1,8 @@
 import json
 from pathlib import Path
 
-from samicontent.prompt import StyleExample, build_messages, load_style_examples
-from samicontent.schemas import ExtractedPage
+from samicontent.prompt import StyleExample, build_messages, load_style_examples, user_prompt
+from samicontent.schemas import ExtractedPage, GenerateRequest
 from samicontent.validate import SECTION_TITLES
 
 PAGE = ExtractedPage(
@@ -64,7 +64,7 @@ def test_empty_allowed_features_says_none_allowed(sample_request):
 
 def test_system_prompt_states_limits_sections_and_fields(sample_request):
     system = build_messages(sample_request, PAGE, [])[0]["content"]
-    for expected in ("49", "160", "800", *SECTION_TITLES, "proposed_new_tags", "<h1><strong>", "Купити <тип> <МОДЕЛЬ>"):
+    for expected in ("49", "160", "800", *SECTION_TITLES, "proposed_new_tags", "<h1><strong>", "<тип> <МОДЕЛЬ> <ключовий атрибут варіанта> — купити"):
         assert expected in system, expected
     assert "$" not in system  # усі підстановки шаблону виконані
 
@@ -111,3 +111,17 @@ def test_open_feature_listed_by_name_without_values(sample_request):
     assert "[9] Висота, см: вільне значення" in text
     assert "[901]" not in text
     assert "[412] Бук" in text  # закриті — як і раніше зі списком
+
+
+def test_siblings_block_lists_previous_variants_in_order(sample_request):
+    req = sample_request.model_copy(update={"siblings": ["Перший варіант коротко.", "Другий варіант коротко."]})
+    text = user_prompt(req, ExtractedPage(text="текст"))
+    assert "Сусідні варіанти" in text
+    assert text.index("Перший варіант коротко.") < text.index("Другий варіант коротко.")
+
+
+def test_empty_siblings_keep_plan1_prompt(sample_request):
+    page = ExtractedPage(text="текст")
+    legacy = GenerateRequest.model_validate(sample_request.model_dump(exclude={"siblings"}))
+    assert user_prompt(sample_request, page) == user_prompt(legacy, page)
+    assert "Сусідні" not in user_prompt(sample_request, page)

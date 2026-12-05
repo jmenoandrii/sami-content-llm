@@ -82,6 +82,7 @@ class GenerateRequest(BaseModel):
     allowed_tags: list[str] = Field(default_factory=list)
     mode: Literal["new", "rewrite"]
     backend: str | None = None
+    siblings: list[str] = Field(default_factory=list)  # короткі описи вже згенерованих варіантів тієї ж моделі
 
 
 class GeneratedContent(BaseModel):

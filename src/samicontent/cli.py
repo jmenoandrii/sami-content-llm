@@ -439,6 +439,30 @@ def dataset_sft_cmd(
     typer.echo(json.dumps(report, ensure_ascii=False))
 
 
+@app.command("ui")
+def ui_cmd(
+    runs: Annotated[Path, typer.Option(help="Тека з адаптерами lora-*")] = Path("models/runs"),
+    allowed: Annotated[Path, typer.Option(help="Довідник характеристик і тегів за категоріями")] = Path("data/allowed.json"),
+    host: Annotated[str, typer.Option()] = "127.0.0.1",
+    port: Annotated[int, typer.Option()] = 8091,
+) -> None:
+    """Локальна сторінка: вставити дані товару й отримати картку від власної моделі (потрібна група `train`)."""
+    import json
+
+    import uvicorn
+
+    from .mlx_local import MLXLocalBackend
+    from .ui import create_ui_app
+
+    dictionary = json.loads(allowed.read_text(encoding="utf-8")) if allowed.is_file() else {}
+    adapters = sorted((p for p in runs.glob("lora-*") if p.name[5:].isdigit() and (p / "adapters.safetensors").is_file()),
+                      key=lambda p: -int(p.name[5:]))
+    models = {p.name: (lambda p=p: MLXLocalBackend(str(p))) for p in adapters}
+    models["base (без адаптера)"] = lambda: MLXLocalBackend(None)
+    typer.echo(f"моделі: {', '.join(models)} — відкрийте http://{host}:{port}")
+    uvicorn.run(create_ui_app(models, dictionary), host=host, port=port)
+
+
 @app.command("serve")
 def serve_cmd(
     host: Annotated[str, typer.Option()] = "127.0.0.1",

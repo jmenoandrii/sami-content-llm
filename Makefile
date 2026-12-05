@@ -17,3 +17,7 @@ FRACTION ?= 100
 serve-mlx:
 	uv run --group train mlx_lm.server --model mlx-community/Qwen3-4B-Instruct-2507-4bit \
 		--adapter-path models/runs/lora-$(FRACTION) --port 8090
+
+# локальна сторінка з власною моделлю (вибір адаптера на сторінці): make ui
+ui:
+	uv run --group train samicontent ui

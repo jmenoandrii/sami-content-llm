@@ -24,3 +24,11 @@ backends:
     max_tokens: 65536                    # пакет 30 товарів (--batch-size 30) разом із «думанням»
     reasoning_effort: low
     timeout_s: 600
+
+  - name: mlx-lora-100                   # власна модель: make serve-mlx (адаптер з models/runs/lora-100)
+                                         # mlx-lm 0.32.2: сервер може падати на порожньому <think></think> у відповіді
+    base_url: http://localhost:8090/v1
+    model: default_model                 # mlx_lm.server: модель і адаптер, з якими його запущено
+    temperature: 0.4
+    max_tokens: 2500
+    timeout_s: 600

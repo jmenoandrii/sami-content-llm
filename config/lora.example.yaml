@@ -1,0 +1,22 @@
+# LoRA на MLX (Plan 2, задача 9). Mac з Apple Silicon, 16 ГБ.
+# Запуск: scripts/train_lora.sh 100   (або 50, 25)
+model: mlx-community/Qwen3-4B-Instruct-2507-4bit   # Apache-2.0, 4 біти: QLoRA вміщується в 16 ГБ
+fine_tune_type: lora
+train: true
+seed: 71
+num_layers: 8              # донавчаються 8 останніх шарів
+lora_parameters:
+  rank: 8
+  scale: 20.0
+  dropout: 0.05
+optimizer: adam
+learning_rate: 5.0e-5
+batch_size: 1
+iters: 500                 # ≈ 1,1 епохи на 100 %; адаптер береться з ітерації з найменшим val loss (save_every)
+max_seq_length: 5120       # найдовший приклад — 4803 токени
+mask_prompt: true          # похибка рахується лише по відповіді
+grad_checkpoint: true
+steps_per_report: 20
+steps_per_eval: 100
+val_batches: -1            # вся val (36)
+save_every: 100

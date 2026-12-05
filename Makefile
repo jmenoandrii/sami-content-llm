@@ -11,3 +11,9 @@ demo:
 
 serve:
 	SAMICONTENT_BACKENDS_PATH=$(BACKENDS) uv run samicontent serve
+
+# власна модель з адаптером LoRA (Apple Silicon): make serve-mlx [FRACTION=100]
+FRACTION ?= 100
+serve-mlx:
+	uv run --group train mlx_lm.server --model mlx-community/Qwen3-4B-Instruct-2507-4bit \
+		--adapter-path models/runs/lora-$(FRACTION) --port 8090

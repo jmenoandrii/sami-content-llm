@@ -9,16 +9,35 @@ import random
 from pathlib import Path
 
 from ..prompt import build_messages
-from ..schemas import ExtractedPage, GeneratedContent, GenerateRequest
+from ..schemas import ExtractedPage, GeneratedContent, GenerateRequest, ProposedValue
 from ..validate import validate
 from .catalog import CatalogProduct
 from .clean import scrub_contacts_prices
 from .teacher import TeacherRecord, build_case
 
 
+def _as_model_writes(content: GeneratedContent, req: GenerateRequest) -> GeneratedContent:
+    """Ціль у тому вигляді, який модель може вивести із запиту.
+
+    Значень відкритих характеристик у запиті немає, тож їхні id повертаються в `proposed_new_values` текстом;
+    `normalize()` сервісу знову зіставить їх з наявними.
+    """
+    hidden = {(f.id_feature, v.id_feature_value): (f.name, v.value)
+              for f in req.allowed_features if f.kind == "open" for v in f.values}
+    features, proposed = [], list(content.proposed_new_values)
+    for pair in content.features:
+        known = hidden.get((pair.id_feature, pair.id_feature_value))
+        if known is None:
+            features.append(pair)
+        else:
+            name, value = known
+            proposed.append(ProposedValue(id_feature=pair.id_feature, value=value, evidence=f"{name}: {value}"))
+    return content.model_copy(update={"features": features, "proposed_new_values": proposed})
+
+
 def to_chat_record(req: GenerateRequest, content: GeneratedContent, page: ExtractedPage) -> dict:
     messages = build_messages(req.model_copy(update={"siblings": []}), page, [], None)
-    return {"messages": [*messages, {"role": "assistant", "content": content.model_dump_json()}]}
+    return {"messages": [*messages, {"role": "assistant", "content": _as_model_writes(content, req).model_dump_json()}]}
 
 
 def select_records(

@@ -3,6 +3,8 @@ import json
 
 from samicontent.dataset.sft import build_sft, select_records, to_chat_record
 from samicontent.dataset.teacher import build_case, load_records, run_teacher
+from samicontent.schemas import FeatureAssignment, FeatureOption, FeatureValueOption, GeneratedContent
+from samicontent.validate import normalize
 
 from .test_teacher import ALLOWED, CFG, BatchScripted, _item, _p
 
@@ -54,3 +56,22 @@ def test_build_sft_filters_and_nests_fractions(tmp_path, valid_content):
     names = lambda f: {m["messages"][1]["content"] for m in _lines(out / f)}
     assert names("train_25.jsonl") < names("train_50.jsonl") < names("train_100.jsonl") == names("train.jsonl")
     assert not any("Товар14 " in n for n in names("train.jsonl") | names("valid.jsonl"))
+
+
+def test_target_writes_open_feature_values_as_text_not_hidden_ids(valid_content):
+    options = [
+        FeatureOption(id_feature=7, name="Каркас", values=[FeatureValueOption(id_feature_value=412, value="Бук")]),
+        FeatureOption(id_feature=9, name="Ширина, см", kind="open",
+                      values=[FeatureValueOption(id_feature_value=777, value="210")]),
+    ]
+    req, page = build_case(_p(1, "Диван A"), ALLOWED, siblings=[])
+    req = req.model_copy(update={"allowed_features": options})
+    content = valid_content.model_copy(update={"features": [
+        FeatureAssignment(id_feature=7, id_feature_value=412), FeatureAssignment(id_feature=9, id_feature_value=777)],
+        "proposed_new_values": []})
+    messages = to_chat_record(req, content, page)["messages"]
+    target = GeneratedContent.model_validate_json(messages[-1]["content"])
+    assert "777" not in messages[1]["content"]
+    assert [(f.id_feature, f.id_feature_value) for f in target.features] == [(7, 412)]
+    assert [(p.id_feature, p.value, p.evidence) for p in target.proposed_new_values] == [(9, "210", "Ширина, см: 210")]
+    assert normalize(target, req).features == content.features  # сервіс повертає ті самі id

@@ -362,6 +362,51 @@ def dataset_teacher_cmd(
         typer.echo(f"зупинено: {report.stopped} — повторний запуск продовжить", err=True)
 
 
+@dataset_app.command("fix")
+def dataset_fix_cmd(
+    backend: Annotated[str, typer.Option(help="Бекенд вчителя з backends.yaml")] = "gemini-teacher",
+    backends: Annotated[Path, typer.Option(help="YAML бекендів")] = Path("config/backends.yaml"),
+    data_dir: Annotated[Path, typer.Option(help="Тека з catalog.jsonl і teacher/")] = Path("data"),
+    skill: Annotated[Path, typer.Option(help="SEO-скіл вчителя")] = Path("skills/seo-product-copy/SKILL.md"),
+    batch_size: Annotated[int, typer.Option(help="Карток в одному запиті")] = 20,
+    budget: Annotated[float | None, typer.Option(help="Стоп, коли оцінка витрат перевищить N USD")] = None,
+    price_in: Annotated[float, typer.Option(help="USD за 1 млн вхідних токенів")] = 0.0,
+    price_out: Annotated[float, typer.Option(help="USD за 1 млн вихідних токенів")] = 0.0,
+    estimate_only: Annotated[bool, typer.Option(help="Лише кількість карток і запитів")] = False,
+) -> None:
+    """Виправити картки вчителя за зауваженнями рецензента (teacher/review/issues.jsonl → teacher/fixed.jsonl)."""
+    import json
+    import math
+
+    from dotenv import load_dotenv
+
+    from .dataset.catalog import CatalogProduct
+    from .dataset.fix import load_issues, pending_fixes, run_fix
+    from .dataset.teacher import load_records
+    from .skill import load_skill
+
+    load_dotenv(".env")
+    teacher = load_records(data_dir / "teacher" / "teacher.jsonl")
+    issues = load_issues(data_dir / "teacher" / "review" / "issues.jsonl")
+    out = data_dir / "teacher" / "fixed.jsonl"
+    todo = pending_fixes(teacher, issues, load_records(out))
+    typer.echo(f"карток до виправлення: {len(todo)}, запитів: {math.ceil(len(todo) / batch_size)}")
+    if estimate_only:
+        return
+    specs = {}
+    for line in (data_dir / "catalog.jsonl").read_text(encoding="utf-8").splitlines():
+        if line:
+            p = CatalogProduct.model_validate_json(line)
+            specs[p.id_product] = dict(p.feature_values)
+    cfg = load_backends(backends)[backend]
+    report = asyncio.run(run_fix(teacher, issues, out, backend_factory(cfg), cfg, load_skill(skill), specs=specs,
+                                 batch_size=batch_size, budget_usd=budget, price_in=price_in, price_out=price_out))
+    typer.echo(f"виправлено: {report.ready}, з порушеннями: {report.with_violations}, помилок: {report.failed}, "
+               f"вже було: {report.skipped}, вартість ≈ ${report.cost_usd:.2f}")
+    if report.stopped:
+        typer.echo(f"зупинено: {report.stopped} — повторний запуск продовжить", err=True)
+
+
 @app.command("serve")
 def serve_cmd(
     host: Annotated[str, typer.Option()] = "127.0.0.1",

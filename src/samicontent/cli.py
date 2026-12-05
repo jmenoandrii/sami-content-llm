@@ -407,6 +407,38 @@ def dataset_fix_cmd(
         typer.echo(f"зупинено: {report.stopped} — повторний запуск продовжить", err=True)
 
 
+@dataset_app.command("sft")
+def dataset_sft_cmd(
+    data_dir: Annotated[Path, typer.Option(help="Тека з catalog.jsonl, splits.json, allowed.json, teacher/")] = Path("data"),
+    min_features: Annotated[int, typer.Option(help="Лише товари щонайменше з N характеристиками")] = 5,
+    active_only: Annotated[bool, typer.Option(help="Лише активні товари")] = True,
+) -> None:
+    """Сформувати навчальні приклади MLX (data/sft) з карток вчителя."""
+    import json
+
+    from .dataset.catalog import CatalogProduct
+    from .dataset.sft import build_sft, select_records
+    from .dataset.teacher import load_records
+
+    teacher_dir = data_dir / "teacher"
+
+    def ids(name: str) -> set[int]:
+        path = teacher_dir / name
+        return set(json.loads(path.read_text(encoding="utf-8"))["ids"]) if path.is_file() else set()
+
+    records = select_records(load_records(teacher_dir / "teacher.jsonl"), load_records(teacher_dir / "fixed.jsonl"),
+                             load_records(teacher_dir / "manual.jsonl"), keep_original=ids("keep_original.json"),
+                             exclude=ids("sft_exclude.json"))
+    catalog = {p.id_product: p for p in (
+        CatalogProduct.model_validate_json(line)
+        for line in (data_dir / "catalog.jsonl").read_text(encoding="utf-8").splitlines() if line)}
+    allowed = json.loads((data_dir / "allowed.json").read_text(encoding="utf-8"))
+    splits = json.loads((data_dir / "splits.json").read_text(encoding="utf-8"))
+    report = build_sft(records, catalog, allowed, splits, data_dir / "sft", active_only=active_only,
+                       min_features=min_features)
+    typer.echo(json.dumps(report, ensure_ascii=False))
+
+
 @app.command("serve")
 def serve_cmd(
     host: Annotated[str, typer.Option()] = "127.0.0.1",
